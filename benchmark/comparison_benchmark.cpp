@@ -332,6 +332,7 @@ static void BM_Compare_RangeQuery_STX(benchmark::State& state) {
         }
         benchmark::DoNotOptimize(count);
     }
+    state.SetItemsProcessed(state.iterations() * 11);
 }
 
 // ============================================================================
