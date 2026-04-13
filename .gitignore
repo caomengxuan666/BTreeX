@@ -1,0 +1,37 @@
+# Build directories
+build/
+build-dev/
+build-release-benchmark/
+cmake-build-*/
+_build/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Compiled files
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+
+# Test output
+Testing/
+
+# CMakeUserPresets (local configuration)
+CMakeUserPresets.json

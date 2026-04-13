@@ -1,0 +1,73 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Default (Release, Library Only)",
+      "description": "Build BTreeX library in Release mode without tests or benchmarks",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_STANDARD": "17",
+        "BUILD_DEV": "OFF",
+        "BUILD_RELEASE_BENCHMARK": "OFF"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Development (Debug, All Components)",
+      "description": "Build BTreeX in Debug mode with tests, examples, and benchmarks",
+      "binaryDir": "${sourceDir}/build-dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_STANDARD": "17",
+        "BUILD_DEV": "ON",
+        "BUILD_RELEASE_BENCHMARK": "OFF"
+      }
+    },
+    {
+      "name": "release-benchmark",
+      "displayName": "Release Benchmark (Performance Testing)",
+      "description": "Build BTreeX library and benchmarks in Release mode for performance testing",
+      "binaryDir": "${sourceDir}/build-release-benchmark",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_STANDARD": "17",
+        "BUILD_DEV": "OFF",
+        "BUILD_RELEASE_BENCHMARK": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default",
+      "displayName": "Build Default"
+    },
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "displayName": "Build Development"
+    },
+    {
+      "name": "release-benchmark",
+      "configurePreset": "release-benchmark",
+      "displayName": "Build Release Benchmark"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "displayName": "Run Tests",
+      "execution": {
+        "noTestsAction": "error"
+      }
+    }
+  ]
+}
