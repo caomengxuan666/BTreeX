@@ -767,134 +767,124 @@ namespace btreex {
         template<typename T>
 
         bool BTreeXPath<T>::Next() {
+            assert(depth_ > 0);
 
-        assert(depth_ > 0);
+            BTreeXNode<T> *node = Last().first;
 
-        BTreeXNode<T> *node = Last().first;
 
-        
+            // The data in BTreeX is stored in both the leaf nodes and the inner nodes.
 
-        // The data in BTreeX is stored in both the leaf nodes and the inner nodes.
+            if (node->IsLeaf()) {
+                ++record_[depth_ - 1].pos;
 
-        if (node->IsLeaf()) {
+                if (record_[depth_ - 1].pos < node->NumItems()) {
+                    return true;
+                }
 
-        ++record_[depth_ - 1].pos;
 
-        if (record_[depth_ - 1].pos < node->NumItems()) {
+                // Advance to the next item, which is Key(i) in some ascendent of the
 
-        return true;
+                // subtree with root Child(i). i in that case must be less than NumItems().
 
+                // Note, that subtree Child(i) in a inner node is located before Key(i).
+
+                do {
+                    Pop();
+                } while (depth_ > 0 &&
+
+                         Position(depth_ - 1) == Node(depth_ - 1)->NumItems());
+
+
+                // we either point now on separator Key(i) in the parent node or we finished
+
+                // the tree.
+
+                return depth_ > 0;
+            }
+
+
+            // We are in the inner node after the ascent from the leaf node. We need to
+
+            // advance to the next Child and dig left.
+
+            assert(!node->IsLeaf());
+
+            assert(record_[depth_ - 1].pos < node->NumItems());
+
+
+            // we are in the inner node pointing to the separator.
+
+            // now we need to advance to the next child and dig to the leftmost leaf.
+
+            record_[depth_ - 1].pos++;
+
+            do {
+                node = node->Child(record_[depth_ - 1].pos);
+
+                Push(node, 0);
+            } while (!node->IsLeaf());
+
+
+            return true;
         }
 
-        
 
-        // Advance to the next item, which is Key(i) in some ascendent of the
-
-        // subtree with root Child(i). i in that case must be less than NumItems().
-
-        // Note, that subtree Child(i) in a inner node is located before Key(i).
-
-        do {
-
-        Pop();
-
-        } while (depth_ > 0 &&
-
-        Position(depth_ - 1) == Node(depth_ - 1)->NumItems());
-
-        
-
-        // we either point now on separator Key(i) in the parent node or we finished
-
-        // the tree.
-
-        return depth_ > 0;
-
-        }
-
-        
-
-        // We are in the inner node after the ascent from the leaf node. We need to
-
-        // advance to the next Child and dig left.
-
-        assert(!node->IsLeaf());
-
-        assert(record_[depth_ - 1].pos < node->NumItems());
-
-        
-
-        // we are in the inner node pointing to the separator.
-
-        // now we need to advance to the next child and dig to the leftmost leaf.
-
-        record_[depth_ - 1].pos++;
-
-        do {
-
-        node = node->Child(record_[depth_ - 1].pos);
-
-        Push(node, 0);
-
-        } while (!node->IsLeaf());
-
-        
-
-        return true;
-
-        }        template<typename T>
         template<typename T>
+
+
         bool BTreeXPath<T>::Prev() {
-        assert(depth_ > 0);
-        
-        auto *node = record_[depth_ - 1].node;
-        if (node->IsLeaf()) {
-        /*
-        node
-        / \
-        l   r
-        
-        We must go left (decrement pos), and if there is no left, we must go up
-        until we can go left.
-        */
-        while (record_[depth_ - 1].pos == 0) {
-        Pop();
-        if (depth_ == 0) {
-        return false;
+            assert(depth_ > 0);
+
+
+            auto *node = record_[depth_ - 1].node;
+            if (node->IsLeaf()) {
+                /*
+                node
+                / \
+                l   r
+
+                We must go left (decrement pos), and if there is no left, we must go up
+                until we can go left.
+                */
+                while (record_[depth_ - 1].pos == 0) {
+                    Pop();
+                    if (depth_ == 0) {
+                        return false;
+                    }
+                }
+                assert(depth_ > 0 && record_[depth_ - 1].pos > 0);
+
+                // we finished backtracking from child(i+1) or stayed in the leaf.
+                // either way stop at the next key on the left.
+                --record_[depth_ - 1].pos;
+                return true;
+            }
+
+            DigRight();
+            return true;
         }
-        }
-        assert(depth_ > 0 && record_[depth_ - 1].pos > 0);
-        
-        // we finished backtracking from child(i+1) or stayed in the leaf.
-        // either way stop at the next key on the left.
-        --record_[depth_ - 1].pos;
-        return true;
-        }
-        
-        DigRight();
-        return true;
-        }        template<typename T>
+
         template<typename T>
         void BTreeXPath<T>::DigRight() {
-        assert(depth_ > 0);
-        BTreeXNode<T> *node = Last().first;
-        
-        assert(!node->IsLeaf());
-        
-        // we are in the inner node pointing to the separator.
-        // we now must explore the left subtree which is located under the same index
-        // as the separator. we go far-right in the left subtree.
-        do {
-        node = node->Child(record_[depth_ - 1].pos);
-        Push(node, node->NumItems());
-        } while (!node->IsLeaf());
-        
-        // we reached the leaf node, fix the position to point to the last key.
-        assert(record_[depth_ - 1].node->IsLeaf());
-        --record_[depth_ - 1].pos;
+            assert(depth_ > 0);
+            BTreeXNode<T> *node = Last().first;
+
+            assert(!node->IsLeaf());
+
+            // we are in the inner node pointing to the separator.
+            // we now must explore the left subtree which is located under the same index
+            // as the separator. we go far-right in the left subtree.
+            do {
+                node = node->Child(record_[depth_ - 1].pos);
+                Push(node, node->NumItems());
+            } while (!node->IsLeaf());
+
+            // we reached the leaf node, fix the position to point to the last key.
+            assert(record_[depth_ - 1].node->IsLeaf());
+            --record_[depth_ - 1].pos;
         }
-        } // namespace detail
-        } // namespace btreex
+    } // namespace detail
+} // namespace btreex
 // Copyright 2026 BTreeX Project
 // Licensed under the Apache License, Version 2.0
 // Based on Dragonfly's B+Tree implementation by Roman Gershman
@@ -973,19 +963,20 @@ namespace btreex {
         /// @param rank_end - inclusive.
         /// @param cb - callback to be called for each item in the range.
         ///             Should return false to stop iteration.
-        template <typename Callback>
+        template<typename Callback>
         bool Iterate(uint32_t rank_start, uint32_t rank_end,
-        Callback&& cb) const;
-        
+                     Callback &&cb) const;
+
         /// @brief Iterates over all items in the range [rank_start, rank_end] by rank
         /// in reverse order.
         /// @param rank_start
         /// @param rank_end
         /// @param cb - callback to be called for each item in the range.
         ///             Should return false to stop iteration.
-        template <typename Callback>
+        template<typename Callback>
         bool IterateReverse(uint32_t rank_start, uint32_t rank_end,
-        Callback&& cb) const;
+                            Callback &&cb) const;
+
         /// @brief Returns the path to the first item in the tree for which comp(q,
         /// key) >= 0.
         /// @param item
@@ -1313,38 +1304,39 @@ namespace btreex {
     }
 
     template<typename T, typename Policy>
-    template <typename Callback>
+    template<typename Callback>
     bool BTreeX<T, Policy>::Iterate(uint32_t rank_start, uint32_t rank_end,
-    Callback&& cb) const {
-    if (rank_start >= Size()) return true;
-    
-    assert(rank_start <= rank_end);
-    
-    BTreeXPath path;
-    ToRank(rank_start, &path);
-    for (uint32_t i = rank_start; i <= rank_end; ++i) {
-    if (!cb(path.Terminal())) return false;
-    
-    if (!path.Next()) return true;
+                                    Callback &&cb) const {
+        if (rank_start >= Size()) return true;
+
+        assert(rank_start <= rank_end);
+
+        BTreeXPath path;
+        ToRank(rank_start, &path);
+        for (uint32_t i = rank_start; i <= rank_end; ++i) {
+            if (!cb(path.Terminal())) return false;
+
+            if (!path.Next()) return true;
+        }
+        return true;
     }
-    return true;
-    }
-    
+
     template<typename T, typename Policy>
-    template <typename Callback>
+    template<typename Callback>
     bool BTreeX<T, Policy>::IterateReverse(uint32_t rank_start, uint32_t rank_end,
-    Callback&& cb) const {
-    assert(rank_start <= rank_end && rank_end < count_);
-    
-    BTreeXPath path;
-    ToRank(count_ - 1 - rank_start, &path);
-    for (uint32_t i = rank_start; i <= rank_end; ++i) {
-    if (!cb(path.Terminal())) return false;
-    
-    path.Prev();
+                                           Callback &&cb) const {
+        assert(rank_start <= rank_end && rank_end < count_);
+
+        BTreeXPath path;
+        ToRank(count_ - 1 - rank_start, &path);
+        for (uint32_t i = rank_start; i <= rank_end; ++i) {
+            if (!cb(path.Terminal())) return false;
+
+            path.Prev();
+        }
+        return true;
     }
-    return true;
-    }
+
     template<typename T, typename Policy>
     void BTreeX<T, Policy>::ToRank(uint32_t rank, BTreeXPath *path) const {
         assert(root_ && rank < count_);
