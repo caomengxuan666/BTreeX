@@ -24,7 +24,10 @@ endif()
 # 2. Comparison benchmark (run all implementations side by side)
 add_executable(comparison_benchmark comparison_benchmark.cpp)
 target_link_libraries(comparison_benchmark PRIVATE benchmark::benchmark benchmark::benchmark_main btreex absl::flat_hash_map)
-target_include_directories(comparison_benchmark PRIVATE ${absl_SOURCE_DIR})
+target_include_directories(comparison_benchmark PRIVATE 
+    ${absl_SOURCE_DIR}
+    ${stx-btree_SOURCE_DIR}/include
+)
 if(MSVC)
     target_compile_options(comparison_benchmark PRIVATE /permissive-)
 endif()
