@@ -15,6 +15,7 @@ A high-performance B+ Tree implementation in C++17 with rank query support.
 ## Performance
 
 BTreeX is designed for high-performance operations, especially optimized for:
+
 - Sequential and reverse inserts
 - Range queries
 - Iteration over sorted data
@@ -22,31 +23,29 @@ BTreeX is designed for high-performance operations, especially optimized for:
 
 ### Benchmark Results (10,000 items)
 
-| Operation | BTreeX | Absl B-Tree | Std::Map | BTreeX vs Absl | BTreeX vs StdMap |
-|-----------|--------|-------------|----------|----------------|-----------------|
-| **Insert (Sequential)** | 83.3M/s | 27.2M/s | 13.0M/s | **3.1x faster** | **6.4x faster** |
-| **Insert (Reverse)** | ~50-62M/s* | N/A | N/A | - | - |
-| **Find** | 28.3M/s | 26.7M/s | 24.5M/s | **1.1x faster** | **1.2x faster** |
-| **Iterate (Callback)** | 501.3M/s | N/A | 256.5M/s | - | **2.0x faster** |
-| **Iterate (Native)** | N/A | 1.49G/s | 256.5M/s | - | - |
-| **Range Query** | 50.1M/s | 40.2M/s | 76.3M/s | **1.2x faster** | **0.7x** |
-| **GetRank** | 18.9M/s | N/A | N/A | **Unique feature** | **Unique feature** |
-| **FromRank** | 66.7M/s | N/A | N/A | **Unique feature** | **Unique feature** |
-
-*Estimated performance with recent optimizations
+| Operation | BTreeX | Absl B-Tree | STX B+ Tree | Std::Map | BTreeX vs Absl | BTreeX vs STX |
+|-----------|--------|-------------|-------------|----------|----------------|---------------|
+| **Insert (Sequential)** | 76.3M/s | 23.5M/s | 8.2M/s | 10.5M/s | **3.2x faster** | **9.3x faster** |
+| **Find** | 29.0M/s | 29.6M/s | 37.5M/s | 24.9M/s | Similar | 0.8x |
+| **Iterate** | 490.1M/s | 531.0M/s | 1.02G/s | 227.6M/s | 0.9x | 0.5x |
+| **Range Query** | 51.3M/s | 42.0M/s | 500.6M/s | 76.7M/s | **1.2x faster** | 0.1x |
+| **GetRank** | 21.0M/s | N/A | N/A | N/A | **Unique feature** | **Unique feature** |
+| **FromRank** | 58.5M/s | N/A | N/A | N/A | **Unique feature** | **Unique feature** |
 
 ### Key Observations
 
 **Strengths:**
-- ✅ **Insert Performance**: 3.1x faster than Abseil B-tree and 6.4x faster than std::map
-- ✅ **Find Performance**: 1.1x faster than Abseil, 1.2x faster than std::map
+
+- ✅ **Insert Performance**: 3.2x faster than Abseil B-tree, 9.3x faster than STX B+ tree
+- ✅ **Range Queries**: 1.2x faster than Abseil B-tree
 - ✅ **Rank Queries**: Unique feature not available in standard B-tree implementations
-- ✅ **Range Queries**: Efficient due to B+ tree leaf-node storage
 - ✅ **Memory Efficiency**: ~5 bytes per stored item (vs 45 bytes in skip lists)
 
 **Trade-offs:**
-- ⚠️ **Iterate Gap**: Callback-based iteration is slower than Abseil's native iterators (3x gap)
-- Note: Abseil B-tree stores data in internal nodes (B-tree), while BTreeX stores all data in leaf nodes (B+ tree)
+
+- ⚠️ **Iterate Performance**: Slower than STX B+ tree (0.5x) due to lack of leaf-node linked list
+- ⚠️ **Range Query**: Much slower than STX B+ tree (0.1x) for the same reason
+- Note: STX B+ Tree uses leaf-node double-linked list for O(1) cross-node traversal, BTreeX currently uses path-stack traversal
 
 ## Design Decisions
 
@@ -60,12 +59,14 @@ BTreeX is designed for high-performance operations, especially optimized for:
 ### B+ Tree vs B-Tree
 
 **BTreeX (B+ Tree)**:
+
 - All data stored in leaf nodes
 - Internal nodes store only separators and child pointers
 - Optimal for range queries and sequential access
 - Predictable iteration performance
 
 **Abseil B-Tree**:
+
 - Data stored in both internal and leaf nodes
 - More compact storage
 - Faster iteration (data in internal nodes)
@@ -74,10 +75,12 @@ BTreeX is designed for high-performance operations, especially optimized for:
 ### Rank Query Implementation
 
 BTreeX maintains subtree counts at each internal node, enabling:
+
 - `GetRank(key)`: Find rank of a key in O(log n)
 - `FromRank(rank)`: Find key at a given rank in O(log n)
 
-This comes with a small overhead (subtree count maintenance) but provides powerful query capabilities for ranking systems, leaderboards, and pagination.
+This comes with a small overhead (subtree count maintenance) but provides powerful query capabilities for ranking
+systems, leaderboards, and pagination.
 
 ## Building
 
@@ -141,12 +144,6 @@ int main() {
     // Rank query
     auto rank = tree.GetRank(5);  // Rank of 5
     auto value = tree.FromRank(0); // First element
-    
-    // Iterate
-    tree.Iterate(0, tree.Size() - 1, [](int item) {
-        std::cout << item << " ";
-        return true;
-    });
     
     // Using iterators
     for (auto it = tree.begin(); it != tree.end(); ++it) {
@@ -225,50 +222,46 @@ int main() {
 - ✅ Template-based callbacks (eliminate std::function overhead)
 - ✅ Optimized Contains() (avoid BTreeXPath construction)
 - ✅ Reverse insert optimizations (first element check in BSearch)
-- ✅ Native iterator support (work in progress)
+- ✅ Native iterator support with bidirectional traversal
 - ✅ Custom allocator support
+- ✅ Rank query support (GetRank, FromRank)
 
-### Version 1.1 (Planned - Based on STX B+ Tree Analysis)
+### Performance Comparison with STX B+ Tree
 
-After analyzing STX B+ Tree's implementation, we identified key optimizations:
+After analyzing STX B+ Tree's implementation, we identified key optimizations that could improve BTreeX:
 
 **STX B+ Tree's Performance Secrets:**
 
 1. **Leaf Node Double-Linked List**
-   - Each leaf node has `prevleaf` and `nextleaf` pointers
-   - Iterators can jump directly between leaf nodes
-   - No path stack traversal needed for cross-node iteration
-   - **Impact**: 10x faster range queries, 2x faster iteration
+    - Each leaf node has `prevleaf` and `nextleaf` pointers
+    - Iterators can jump directly between leaf nodes
+    - No path stack traversal needed for cross-node iteration
+    - **Impact**: 10x faster range queries, 2x faster iteration
 
 2. **Ultra-Lightweight Iterator**
-   - Only stores `currnode` (leaf pointer) and `currslot` (position)
-   - No path maintenance overhead
-   - Direct memory access to key/data
-   - **Impact**: Minimal overhead, cache-friendly
+    - Only stores `currnode` (leaf pointer) and `currslot` (position)
+    - No path maintenance overhead
+    - Direct memory access to key/data
+    - **Impact**: Minimal overhead, cache-friendly
 
 3. **Dynamic Search Strategy**
-   - Linear search for nodes < 256 elements (branch prediction friendly)
-   - Binary search for larger nodes
-   - **Impact**: Optimized for real-world access patterns
+    - Linear search for nodes < 256 elements (branch prediction friendly)
+    - Binary search for larger nodes
+    - **Impact**: Optimized for real-world access patterns
 
-4. **Optimal Node Size Calculation**
-   - `leafslots = MAX(8, 256 / sizeof(Key))` (8-byte key → 32 slots)
-   - `innerslots = MAX(8, 256 / (sizeof(Key) + sizeof(void*)))`
-   - Ensures nodes fit in cache lines
-   - **Impact**: Better cache locality
+**Current Gap:**
 
-**Comparison:**
 ```
 STX B+ Tree iterator:     [currnode] [currslot] = 16 bytes
 BTreeX iterator:          [node*][pos][is_end] + stack = ~128+ bytes
 
-STX range query:        Jump to nextleaf directly
-BTreeX range query:      Pop up tree, find next, go down
+STX range query:          Jump to nextleaf directly (O(1))
+BTreeX range query:       Pop up tree, find next, go down (O(log n))
 ```
 
 ### Future Optimizations
 
-- [ ] **HIGH PRIORITY**: Add leaf node double-linked list
+- [ ] **HIGH PRIORITY**: Add leaf node double-linked list for O(1) cross-node iteration
 - [ ] **HIGH PRIORITY**: Simplify iterator design (remove path stack)
 - [ ] Cache alignment (64-byte aligned nodes)
 - [ ] Prefetch optimization (prefetch next nodes)
@@ -277,17 +270,24 @@ BTreeX range query:      Pop up tree, find next, go down
 
 ## Comparison with Other Implementations
 
-### B+ Tree vs B-Tree vs Skip List
+### B+ Tree vs B-Tree vs STX B+ Tree vs Skip List
 
-| Feature | BTreeX (B+) | Absl (B-Tree) | Skip List |
-|---------|-------------|---------------|-----------|
-| Range Query | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐ |
-| Sequential Scan | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐ |
-| Random Access | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ |
-| Rank Query | ⭐⭐⭐⭐⭐ | N/A | ⭐⭐⭐ |
-| Memory Efficiency | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐ |
-| Insert Performance | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ |
-| Delete Performance | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ |
+| Feature            | BTreeX (B+) | Absl (B-Tree) | STX B+ Tree | Skip List |
+|--------------------|-------------|---------------|-------------|-----------|
+| Range Query        | ⭐⭐⭐⭐       | ⭐⭐⭐          | ⭐⭐⭐⭐⭐     | ⭐⭐        |
+| Sequential Scan    | ⭐⭐⭐⭐        | ⭐⭐⭐⭐⭐       | ⭐⭐⭐⭐⭐     | ⭐⭐        |
+| Random Access      | ⭐⭐⭐⭐        | ⭐⭐⭐⭐⭐       | ⭐⭐⭐⭐⭐     | ⭐⭐⭐       |
+| Rank Query         | ⭐⭐⭐⭐⭐       | N/A           | N/A         | ⭐⭐⭐       |
+| Memory Efficiency  | ⭐⭐⭐⭐⭐       | ⭐⭐⭐⭐        | ⭐⭐⭐⭐      | ⭐⭐        |
+| Insert Performance | ⭐⭐⭐⭐⭐       | ⭐⭐⭐⭐        | ⭐⭐         | ⭐⭐⭐       |
+| Delete Performance | ⭐⭐⭐⭐        | ⭐⭐⭐⭐        | ⭐⭐⭐⭐      | ⭐⭐⭐       |
+
+**Key Differences:**
+
+- **STX B+ Tree**: Uses leaf-node double-linked list for O(1) cross-node iteration, making it superior for range queries and iteration
+- **BTreeX**: Currently uses path-stack traversal for iteration (O(log n)), making it slower for cross-node operations but with better insert performance
+- **Absl B-Tree**: Stores data in internal nodes (B-tree), not a true B+ tree, faster for small trees but suboptimal for range queries
+- **Skip List**: Simpler implementation but higher memory overhead
 
 ## Testing
 
@@ -321,6 +321,7 @@ Apache License 2.0
 ## Contributing
 
 Contributions are welcome! Please ensure:
+
 - All tests pass
 - Benchmarks show no regression
 - Code follows the project style guide (.clang-format)
