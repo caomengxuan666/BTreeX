@@ -2,6 +2,8 @@
 #include "../BTreeX/btree_x.hpp"
 #include <absl/container/btree_map.h>
 #include <absl/container/btree_set.h>
+#include "stx/btree_map.h"
+#include "stx/btree_set.h"
 #include <map>
 #include <set>
 
@@ -264,6 +266,75 @@ static void BM_Compare_FromRank(benchmark::State& state) {
 }
 
 // ============================================================================
+// 7. STX B+ Tree Comparison (True B+ Tree)
+// ============================================================================
+
+static void BM_Compare_Insert_Sequential_STX(benchmark::State& state) {
+    const int n = state.range(0);
+    
+    for (auto _ : state) {
+        stx::btree_set<int> stx_btree;
+        for (int i = 0; i < n; ++i) {
+            stx_btree.insert(i);
+        }
+    }
+    state.SetItemsProcessed(state.iterations() * n);
+}
+
+static void BM_Compare_Find_STX(benchmark::State& state) {
+    const int n = state.range(0);
+    
+    stx::btree_set<int> stx_btree;
+    for (int i = 0; i < n; ++i) {
+        stx_btree.insert(i);
+    }
+    
+    for (auto _ : state) {
+        for (int i = 0; i < n; ++i) {
+            benchmark::DoNotOptimize(stx_btree.find(i));
+        }
+    }
+    state.SetItemsProcessed(state.iterations() * n);
+}
+
+static void BM_Compare_Iterate_STX(benchmark::State& state) {
+    const int n = state.range(0);
+    
+    stx::btree_set<int> stx_btree;
+    for (int i = 0; i < n; ++i) {
+        stx_btree.insert(i);
+    }
+    
+    for (auto _ : state) {
+        uint64_t sum = 0;
+        for (auto it = stx_btree.begin(); it != stx_btree.end(); ++it) {
+            sum += *it;
+        }
+        benchmark::DoNotOptimize(sum);
+    }
+    state.SetItemsProcessed(state.iterations() * n);
+}
+
+static void BM_Compare_RangeQuery_STX(benchmark::State& state) {
+    const int n = state.range(0);
+    
+    stx::btree_set<int> stx_btree;
+    for (int i = 0; i < n; ++i) {
+        stx_btree.insert(i);
+    }
+    
+    for (auto _ : state) {
+        uint64_t count = 0;
+        auto lower = stx_btree.lower_bound(n / 2);
+        auto upper = stx_btree.upper_bound(n / 2 + 10);
+        for (auto it = lower; it != upper; ++it) {
+            count++;
+        }
+        benchmark::DoNotOptimize(count);
+    }
+}
+
+// ============================================================================
 // Register Comparison Benchmarks
 // ============================================================================
 
@@ -271,21 +342,25 @@ static void BM_Compare_FromRank(benchmark::State& state) {
 BENCHMARK(BM_Compare_Insert_Sequential)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Insert_Sequential_Absl)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Insert_Sequential_StdMap)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
+BENCHMARK(BM_Compare_Insert_Sequential_STX)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 
 // Find comparison
 BENCHMARK(BM_Compare_Find)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Find_Absl)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Find_StdMap)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
+BENCHMARK(BM_Compare_Find_STX)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 
 // Iterate comparison
 BENCHMARK(BM_Compare_Iterate)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Iterate_Absl)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_Iterate_StdMap)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
+BENCHMARK(BM_Compare_Iterate_STX)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 
 // Range query comparison
 BENCHMARK(BM_Compare_RangeQuery)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_RangeQuery_Absl)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 BENCHMARK(BM_Compare_RangeQuery_StdMap)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
+BENCHMARK(BM_Compare_RangeQuery_STX)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);
 
 // BTreeX unique features
 BENCHMARK(BM_Compare_GetRank)->Arg(kSmallSize)->Arg(kMediumSize)->Arg(kLargeSize);

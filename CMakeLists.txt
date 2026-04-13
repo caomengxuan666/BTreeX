@@ -87,6 +87,15 @@ if(ENABLE_BENCHMARK)
     set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
     set(ABSL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(abseil-cpp)
+
+    # Fetch STX B+ Tree for comparison (true B+ tree implementation)
+    FetchContent_Declare(
+        stx-btree
+        GIT_REPOSITORY https://github.com/bingmann/stx-btree.git
+        GIT_TAG master
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(stx-btree)
 endif()
 
 # ----------------------------------------------------------------------------
